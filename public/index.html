@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nisbuy - Online Shopping</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header class="navbar">
+    <div class="logo">nisbuy<span>.</span></div>
+
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search for products...">
+        <button onclick="searchProducts()">Search</button>
+    </div>
+
+    <div class="nav-actions">
+        <button onclick="openLogin()">Login</button>
+        <button class="cart-btn" onclick="toggleCart()">
+            🛒 Cart <span id="cartCount">0</span>
+        </button>
+    </div>
+</header>
+
+<section class="hero">
+    <div class="hero-content">
+        <p class="tagline">WELCOME TO NISBUY</p>
+        <h1>Everything you need.<br><span>One place to shop.</span></h1>
+        <p>Discover amazing products at amazing prices.</p>
+        <button onclick="scrollToProducts()" class="shop-btn">Shop Now →</button>
+    </div>
+</section>
+
+<section class="categories">
+    <div class="category">💻 Electronics</div>
+    <div class="category">📱 Mobiles</div>
+    <div class="category">🎧 Accessories</div>
+    <div class="category">🔥 Best Deals</div>
+</section>
+
+<section class="products-section" id="products">
+    <div class="section-header">
+        <div>
+            <p class="tagline">OUR COLLECTION</p>
+            <h2>Featured Products</h2>
+        </div>
+        <p>Explore our latest products</p>
+    </div>
+
+    <div class="product-grid" id="productGrid"></div>
+</section>
+
+<div class="cart-panel" id="cartPanel">
+    <div class="cart-header">
+        <h2>Your Cart</h2>
+        <button onclick="toggleCart()">✕</button>
+    </div>
+
+    <div id="cartItems"></div>
+
+    <div class="cart-footer">
+        <h3>Total: ₹<span id="cartTotal">0</span></h3>
+        <button onclick="checkout()" class="checkout-btn">Place Order</button>
+    </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeAll()"></div>
+
+<div class="login-modal" id="loginModal">
+    <div class="modal-header">
+        <h2>Welcome to Nisbuy</h2>
+        <button onclick="closeAll()">✕</button>
+    </div>
+
+    <div class="login-tabs">
+        <button class="active" onclick="showLogin()">Login</button>
+        <button onclick="showRegister()">Register</button>
+    </div>
+
+    <form id="authForm">
+        <input type="text" id="nameInput" placeholder="Full Name" class="hidden">
+        <input type="email" id="emailInput" placeholder="Email Address" required>
+        <input type="password" id="passwordInput" placeholder="Password" required>
+        <button type="submit" class="auth-submit" id="authSubmit">Login</button>
+    </form>
+</div>
+
+<script src="/js/script.js"></script>
+</body>
+</html>
