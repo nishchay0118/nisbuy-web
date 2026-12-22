@@ -1,44 +1,60 @@
-const products = [
-    {
-        id: 1,
-        name: "Laptop",
-        price: 55000,
-        stock: 10,
-        image: "💻",
-        description: "High performance laptop"
-    },
-    {
-        id: 2,
-        name: "Mobile",
-        price: 25000,
-        stock: 20,
-        image: "📱",
-        description: "Latest smartphone"
-    },
-    {
-        id: 3,
-        name: "Headphones",
-        price: 2000,
-        stock: 50,
-        image: "🎧",
-        description: "Premium audio headphones"
-    }
-];
-
+let products = [];
 let cart = [];
 let authMode = "login";
+let currentUser = null;
+let authToken = localStorage.getItem("nisbuyToken");
+
+const productImages = {
+    Laptop: "💻",
+    Mobile: "📱",
+    Headphones: "🎧"
+};
+
+async function apiRequest(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+        }
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.message || `Request failed: ${response.status}`);
+    }
+
+    return data;
+}
+
+async function loadProducts() {
+    try {
+        products = await apiRequest("/api/products");
+        renderProducts();
+    } catch (error) {
+        console.error(error);
+        document.getElementById("productGrid").innerHTML =
+            `<p>Unable to load products. Please refresh the page.</p>`;
+    }
+}
 
 function renderProducts(list = products) {
     const grid = document.getElementById("productGrid");
 
     grid.innerHTML = list.map(product => `
         <div class="product-card">
-            <div class="product-image">${product.image}</div>
+            <div class="product-image">
+                ${productImages[product.name] || "🛍️"}
+            </div>
             <h3>${product.name}</h3>
-            <p>${product.description}</p>
-            <div class="price">₹${product.price.toLocaleString("en-IN")}</div>
-            <button class="add-btn" onclick="addToCart(${product.id})">
-                Add to Cart
+            <p>${product.description || "Quality product from Nisbuy"}</p>
+            <div class="price">₹${Number(product.price).toLocaleString("en-IN")}</div>
+            <p>Stock: ${product.stock}</p>
+            <button class="add-btn"
+                onclick="addToCart(${product.id})"
+                ${product.stock <= 0 ? "disabled" : ""}>
+                ${product.stock <= 0 ? "Out of Stock" : "Add to Cart"}
             </button>
         </div>
     `).join("");
@@ -46,7 +62,15 @@ function renderProducts(list = products) {
 
 function addToCart(id) {
     const product = products.find(p => p.id === id);
+    if (!product) return;
+
     const existing = cart.find(item => item.id === id);
+    const currentQuantity = existing ? existing.quantity : 0;
+
+    if (currentQuantity >= product.stock) {
+        alert("Not enough stock available!");
+        return;
+    }
 
     if (existing) {
         existing.quantity++;
@@ -63,29 +87,39 @@ function renderCart() {
     const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
     document.getElementById("cartCount").textContent = count;
-    document.getElementById("cartTotal").textContent = total.toLocaleString("en-IN");
+    document.getElementById("cartTotal").textContent =
+        total.toLocaleString("en-IN");
 
-    cartItems.innerHTML = cart.map(item => `
-        <div class="cart-item">
-            <div>
-                <strong>${item.name}</strong>
-                <p>₹${item.price.toLocaleString("en-IN")} × ${item.quantity}</p>
+    cartItems.innerHTML = cart.length
+        ? cart.map(item => `
+            <div class="cart-item">
+                <div>
+                    <strong>${item.name}</strong>
+                    <p>₹${Number(item.price).toLocaleString("en-IN")} × ${item.quantity}</p>
+                </div>
+                <div>
+                    <button onclick="changeQuantity(${item.id}, -1)">−</button>
+                    ${item.quantity}
+                    <button onclick="changeQuantity(${item.id}, 1)">+</button>
+                </div>
             </div>
-            <div>
-                <button onclick="changeQuantity(${item.id}, -1)">−</button>
-                ${item.quantity}
-                <button onclick="changeQuantity(${item.id}, 1)">+</button>
-            </div>
-        </div>
-    `).join("");
+        `).join("")
+        : "<p>Your cart is empty.</p>";
 }
 
 function changeQuantity(id, change) {
     const item = cart.find(p => p.id === id);
-
     if (!item) return;
 
-    item.quantity += change;
+    const product = products.find(p => p.id === id);
+    const newQuantity = item.quantity + change;
+
+    if (newQuantity > (product?.stock || 0)) {
+        alert("Not enough stock available!");
+        return;
+    }
+
+    item.quantity = newQuantity;
 
     if (item.quantity <= 0) {
         cart = cart.filter(p => p.id !== id);
@@ -130,7 +164,10 @@ function openLogin() {
 function showLogin() {
     authMode = "login";
 
-    document.getElementById("nameInput").classList.add("hidden");
+    const nameInput = document.getElementById("nameInput");
+    nameInput.classList.add("hidden");
+    nameInput.required = false;
+
     document.getElementById("authSubmit").textContent = "Login";
 
     document.querySelectorAll(".login-tabs button")[0].classList.add("active");
@@ -140,28 +177,128 @@ function showLogin() {
 function showRegister() {
     authMode = "register";
 
-    document.getElementById("nameInput").classList.remove("hidden");
-    document.getElementById("nameInput").required = true;
+    const nameInput = document.getElementById("nameInput");
+    nameInput.classList.remove("hidden");
+    nameInput.required = true;
+
     document.getElementById("authSubmit").textContent = "Register";
 
     document.querySelectorAll(".login-tabs button")[1].classList.add("active");
     document.querySelectorAll(".login-tabs button")[0].classList.remove("active");
 }
 
-document.getElementById("authForm").addEventListener("submit", function(e) {
+document.getElementById("authForm").addEventListener("submit", async function(e) {
     e.preventDefault();
 
-    alert(`${authMode === "login" ? "Login" : "Registration"} UI is ready. Backend integration will be added next.`);
+    const name = document.getElementById("nameInput").value.trim();
+    const email = document.getElementById("emailInput").value.trim();
+    const password = document.getElementById("passwordInput").value;
+
+    try {
+        if (authMode === "register") {
+            await apiRequest("/api/register", {
+                method: "POST",
+                body: JSON.stringify({ name, email, password })
+            });
+
+            alert("Registration successful! Please log in.");
+            this.reset();
+            showLogin();
+            return;
+        }
+
+        const result = await apiRequest("/api/login", {
+            method: "POST",
+            body: JSON.stringify({ email, password })
+        });
+
+        authToken = result.token;
+        localStorage.setItem("nisbuyToken", authToken);
+
+        currentUser = await apiRequest("/api/profile", {
+            headers: {
+                Authorization: `Bearer ${authToken}`
+            }
+        });
+
+        closeAll();
+        updateLoginButton();
+        this.reset();
+
+        alert(`Welcome, ${currentUser.name}!`);
+    } catch (error) {
+        alert(error.message);
+    }
 });
 
-function checkout() {
+function updateLoginButton() {
+    const loginButton = document.querySelector('button[onclick="openLogin()"]');
+
+    if (loginButton && currentUser) {
+        loginButton.textContent = currentUser.name;
+    }
+}
+
+async function restoreLogin() {
+    if (!authToken) return;
+
+    try {
+        currentUser = await apiRequest("/api/profile", {
+            headers: {
+                Authorization: `Bearer ${authToken}`
+            }
+        });
+
+        updateLoginButton();
+    } catch (error) {
+        localStorage.removeItem("nisbuyToken");
+        authToken = null;
+        currentUser = null;
+    }
+}
+
+async function checkout() {
     if (cart.length === 0) {
         alert("Your cart is empty!");
         return;
     }
 
-    alert("Cart is ready! Order service integration will be added next.");
+    if (!authToken || !currentUser) {
+        alert("Please log in before placing your order.");
+        openLogin();
+        return;
+    }
+
+    try {
+        const result = await apiRequest("/api/orders", {
+            method: "POST",
+            body: JSON.stringify({
+                customerName: currentUser.name,
+                items: cart.map(item => ({
+                    productId: item.id,
+                    quantity: item.quantity
+                }))
+            })
+        });
+
+        alert(
+            `Order placed successfully!\nOrder ID: ${result.order.id}\nTotal: ₹${Number(result.order.totalAmount).toLocaleString("en-IN")}`
+        );
+
+        cart = [];
+        renderCart();
+        await loadProducts();
+        closeAll();
+    } catch (error) {
+        alert(`Order failed: ${error.message}`);
+        await loadProducts();
+    }
 }
 
-renderProducts();
-renderCart();
+async function initializeApp() {
+    renderCart();
+    await loadProducts();
+    await restoreLogin();
+}
+
+initializeApp();
